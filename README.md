@@ -36,7 +36,7 @@ house. Diagonal or curved custom walls are not supported.
 
 ## Built-in house and controls
 
-`src/plan.ts` describes the two floors from `Architec-8.sc` and the
+`src/plan.ts` describes the two floors from a sample house and the
 floor drawings. It uses metres, with the origin at the upper left. Walls and
 stairwells are fixed, and the staircase is schematic. The editor checks rotated
 rectangular footprints against the floor outline, walls, openings, stairs and
