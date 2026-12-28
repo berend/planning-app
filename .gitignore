@@ -1,0 +1,8 @@
+.DS_Store
+*.sc.lock
+.local-backup/
+node_modules/
+dist/
+/*.sc
+/*.jpg
+/*.png
