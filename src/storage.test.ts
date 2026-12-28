@@ -1,5 +1,6 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { loadLayout, parseLayout, saveLayout } from "./storage";
+import { example, loadLayout, parseLayout, saveLayout, serialize } from "./storage";
+import prompt from "./floor-plan-prompt.txt?raw";
 import { seed } from "./seed";
 
 afterEach(() => {
@@ -12,11 +13,35 @@ test("saved furniture survives reload, including a deliberately empty house", ()
     getItem: (key: string) => data.get(key) ?? null,
     setItem: data.set.bind(data),
   });
-  expect(loadLayout().items).toEqual(seed);
-  saveLayout(seed.slice(1));
-  expect(loadLayout().items).toEqual(seed.slice(1));
-  saveLayout([]);
-  expect(loadLayout()).toEqual({ items: [], failed: false });
+  expect(loadLayout().project.items).toEqual(seed);
+  saveLayout({ ...example, items: seed.slice(1) });
+  expect(loadLayout().project.items).toEqual(seed.slice(1));
+  saveLayout({ ...example, items: [] });
+  expect(loadLayout().project.items).toEqual([]);
+});
+
+const sample = prompt.slice(prompt.indexOf("\n{\n"));
+
+test("the prompt produces a usable wall, including the relative door offset", () => {
+  const project = parseLayout(sample);
+  expect(project.items).toEqual([]);
+  expect(project.floors[0].walls).toContainEqual({
+    axis: "y",
+    x: 3,
+    y: 1,
+    w: 0.1,
+    d: 0.85,
+    opening: "door",
+    exterior: false,
+  });
+  const plant = { ...seed[0], x: 2, y: 1.5 };
+  expect(parseLayout(serialize({ ...project, items: [plant] })).items).toEqual([plant]);
+  expect(() => parseLayout(serialize({ ...project, items: [{ ...plant, x: 3 }] }))).toThrow();
+});
+
+test("bad opening offsets and unknown units fail before replacing a project", () => {
+  expect(() => parseLayout(sample.replace('"offset":800', '"offset":5900'))).toThrow(/openings/);
+  expect(() => parseLayout(sample.replace('"mm"', '"m"'))).toThrow(/unit/);
 });
 
 test("unreadable local data is flagged rather than silently replaced", () => {

@@ -8,14 +8,14 @@ export type Wall = Rect & {
 export type Floor = { name: string; slabs: Rect[]; walls: Wall[]; stairs: Rect[] };
 
 // Plan coordinates in mm: x = CAD X, y = 8500 - CAD Y. Export metres.
-function rect(x: number, y: number, w: number, d: number): Rect {
+export function rect(x: number, y: number, w: number, d: number): Rect {
   return { x: x / 1000, y: y / 1000, w: w / 1000, d: d / 1000 };
 }
 
 type Opening = [start: number, end: number, kind: "window" | "door"];
 
 // Opening endpoints are absolute coordinates along the wall.
-function run(
+export function run(
   axis: "x" | "y",
   offset: number,
   start: number,
@@ -94,7 +94,7 @@ const chimney = rect(4030, 3970, 440, 510);
 
 export const floors: Floor[] = [
   {
-    name: "Erdgeschoss",
+    name: "Ground floor",
     slabs: [rect(0, 0, 11620, 8500), rect(3810, 8500, 4000, 500)],
     stairs: [stairwell],
     walls: [
@@ -117,7 +117,7 @@ export const floors: Floor[] = [
     ],
   },
   {
-    name: "Obergeschoss",
+    name: "First floor",
     slabs: [
       rect(410, 410, 10800, 2740),
       rect(410, 3150, 5490, 2000),

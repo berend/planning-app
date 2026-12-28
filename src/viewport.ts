@@ -1,6 +1,6 @@
 import * as T from "three";
 import { catalog, furniture } from "./furniture";
-import { floors } from "./plan";
+import type { Floor } from "./plan";
 import { house, type Mode } from "./house";
 import { snap, type Item } from "./layout";
 
@@ -23,7 +23,7 @@ function dispose(root: T.Object3D) {
   });
 }
 
-export function viewport(canvas: HTMLCanvasElement, actions: Actions) {
+export function viewport(canvas: HTMLCanvasElement, floor: Floor, actions: Actions) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.shadowMap.enabled = true;
@@ -54,9 +54,6 @@ export function viewport(canvas: HTMLCanvasElement, actions: Actions) {
     return thumbnails;
   }
   const light = new T.DirectionalLight(0xfff6e8, 2.1);
-  light.position.set(1, 14, 9);
-  light.target.position.set(6, 0, 4);
-  Object.assign(light.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 1, far: 35 });
   light.shadow.mapSize.set(2048, 2048);
   light.shadow.normalBias = 0.012;
   light.castShadow = true;
@@ -65,8 +62,7 @@ export function viewport(canvas: HTMLCanvasElement, actions: Actions) {
   const highlight = new T.Box3Helper(new T.Box3(), 0x008464);
   scene.add(pieces, highlight);
   highlight.visible = false;
-  let floor = 0,
-    home = house(floors[floor]),
+  let home = house(floor),
     mode: Mode = "Auto";
   scene.add(home.group);
   let items: Item[] = [],
@@ -74,14 +70,42 @@ export function viewport(canvas: HTMLCanvasElement, actions: Actions) {
   let angle = 0.58,
     tilt = 0.68,
     zoom = 1;
-  const target = new T.Vector3(5.81, 0.78, 4.35);
+  const target = new T.Vector3();
+  let span = 0;
+  function fit() {
+    const bounds = new T.Box3().setFromObject(home.group);
+    bounds.getCenter(target);
+    target.y = 0.8;
+    const size = bounds.getSize(new T.Vector3());
+    span = Math.hypot(size.x, size.z);
+    const radius = span * 0.6 + 1;
+    light.target.position.set(target.x, 0, target.z);
+    light.position
+      .set(-5, 14, 5)
+      .multiplyScalar(radius / 9)
+      .add(light.target.position);
+    Object.assign(light.shadow.camera, {
+      left: -radius,
+      right: radius,
+      top: radius,
+      bottom: -radius,
+      near: 0.1,
+      far: radius * 4,
+    });
+    light.shadow.camera.updateProjectionMatrix();
+    angle = 0.58;
+    tilt = 0.68;
+    zoom = 1;
+    actions.zoom(100);
+  }
+  fit();
   const view = new T.Vector3();
   function draw() {
     const w = canvas.clientWidth,
       h = canvas.clientHeight;
-    const scale = Math.min(w / 16.8, h / 14.3) * zoom;
+    const scale = Math.min(w / (span * 1.14), h / (span * 0.76 + 3.2)) * zoom;
     view.set(Math.sin(angle) * Math.cos(tilt), Math.sin(tilt), Math.cos(angle) * Math.cos(tilt));
-    camera.position.copy(target).addScaledVector(view, 30);
+    camera.position.copy(target).addScaledVector(view, 50);
     camera.lookAt(target);
     Object.assign(camera, {
       left: -w / scale / 2,
@@ -108,15 +132,16 @@ export function viewport(canvas: HTMLCanvasElement, actions: Actions) {
     obj.scale.set(item.w / spec.w, item.h / spec.h, item.d / spec.d);
     obj.rotation.y = (-item.rotation * Math.PI) / 180;
   }
-  function update(layout: Item[], level: number, walls: Mode, id?: string) {
-    if (level !== floor) {
+  function update(layout: Item[], nextFloor: Floor, level: number, walls: Mode, id?: string) {
+    if (nextFloor !== floor) {
       scene.remove(home.group);
       dispose(home.group);
-      floor = level;
-      home = house(floors[floor]);
+      floor = nextFloor;
+      home = house(floor);
       scene.add(home.group);
+      fit();
     }
-    items = layout.filter((i) => i.floor === floor);
+    items = layout.filter((i) => i.floor === level);
     mode = walls;
     selected = id;
     for (const obj of [...pieces.children])
@@ -187,7 +212,7 @@ export function viewport(canvas: HTMLCanvasElement, actions: Actions) {
     if (item) {
       selected = item.id;
       const next = { ...item, x: item.x + p.x - origin.x, y: item.y + p.z - origin.z };
-      drag.next = snap(next, items);
+      drag.next = snap(next, items, floor);
       position(pieces.getObjectByName(item.id)!, drag.next ?? next);
       (highlight.material as T.LineBasicMaterial).color.set(drag.next ? 0x008464 : 0xee3124);
       canvas.style.cursor = drag.next ? "grabbing" : "not-allowed";
@@ -236,10 +261,8 @@ export function viewport(canvas: HTMLCanvasElement, actions: Actions) {
       draw();
     },
     reset() {
-      angle = 0.58;
-      tilt = 0.68;
-      target.set(5.81, 0.78, 4.35);
-      magnify(1 / zoom);
+      fit();
+      draw();
     },
     destroy() {
       resize.disconnect();

@@ -93,6 +93,58 @@ i {
 .files .menu button {
   justify-content: flex-start;
 }
+.files .menu button:last-child {
+  border-top: 1px solid var(--border);
+  border-radius: 0 0 8px 8px;
+  margin-top: 4px;
+  height: 44px;
+}
+dialog {
+  width: min(460px, calc(100vw - 32px));
+  padding: 0;
+  border: none;
+  border-radius: 18px;
+  color: inherit;
+  box-shadow: 0 14px 60px #102f2633;
+}
+dialog::backdrop {
+  background: #10251f66;
+}
+dialog section {
+  padding: 24px;
+}
+dialog h2 {
+  font-size: 19px;
+}
+dialog ol {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  counter-reset: step;
+}
+dialog li {
+  counter-increment: step;
+  position: relative;
+  margin-top: 20px;
+  padding-left: 38px;
+  line-height: 1.55;
+}
+dialog li::before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  top: -2px;
+  width: 26px;
+  line-height: 26px;
+  border-radius: 50%;
+  background: #e6f2ec;
+  color: var(--green);
+  font-weight: 650;
+  text-align: center;
+}
+dialog .primary {
+  margin: 12px 0 0;
+}
 .spacer {
   flex: 1;
 }
@@ -290,6 +342,9 @@ footer button:last-child {
   }
 }
 @media (max-width: 760px) {
+  .files .menu {
+    left: -85px;
+  }
   header {
     padding: 0 12px;
     height: 62px;

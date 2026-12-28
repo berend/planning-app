@@ -3,6 +3,9 @@ import { createRoot } from "react-dom/client";
 import {
   Check,
   ChevronDown,
+  CircleHelp,
+  Copy,
+  FilePlus2,
   Download,
   Upload,
   Save,
@@ -24,23 +27,23 @@ import {
 import "@fontsource-variable/inter";
 import "./style.css";
 import { viewport } from "./viewport";
-import { floors } from "./plan";
 import { catalog } from "./furniture";
 import { valid, place, type Item } from "./layout";
-import { loadLayout, parseLayout, saveLayout } from "./storage";
+import { loadLayout, parseLayout, saveLayout, serialize, type Project } from "./storage";
+import prompt from "./floor-plan-prompt.txt?raw";
 import type { Mode } from "./house";
 
-const levels = ["Ground floor", "First floor"];
 const modes: Mode[] = ["Auto", "Full", "Low"];
 
 function App() {
   const canvas = useRef<HTMLCanvasElement>(null);
   const view = useRef<ReturnType<typeof viewport>>(null);
   const [initial] = useState(loadLayout);
-  const [items, setItems] = useState(initial.items);
-  const current = useRef(items);
-  const past = useRef<Item[][]>([]),
-    future = useRef<Item[][]>([]);
+  const [project, setProject] = useState(initial.project);
+  const { items, floors } = project;
+  const current = useRef(project);
+  const past = useRef<Project[]>([]),
+    future = useRef<Project[]>([]);
   const [level, setLevel] = useState(0),
     [mode, setMode] = useState<Mode>("Auto");
   const [zoom, setZoom] = useState(100);
@@ -50,51 +53,63 @@ function App() {
   const [images, setImages] = useState(new Map<string, string>());
   const [saved, setSaved] = useState(!initial.failed);
   const file = useRef<HTMLInputElement>(null);
+  const upload = useRef<"new" | "load">("load");
+  const guide = useRef<HTMLDialogElement>(null);
+  const [copyStatus, setCopyStatus] = useState<"idle" | "copied" | "failed">("idle");
   const [message, setMessage] = useState("");
   const timer = useRef(0);
   const autosave = useRef(!initial.failed);
   const active = items.find((i) => i.id === selected && i.floor === level);
-  function notice(text = "Not enough space here") {
+  function notice(text = "Not enough space here", duration = 2300) {
     setMessage(text);
     clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => setMessage(""), 2300);
+    timer.current = window.setTimeout(() => setMessage(""), duration);
   }
-  function save(next: Item[]) {
+  function save(next: Project) {
     try {
       saveLayout(next);
       autosave.current = true;
       setSaved(true);
     } catch {
       setSaved(false);
-      notice("Save failed. Export JSON to keep your changes.");
+      notice("Local save failed. Use Save complete Plan to download a copy.");
     }
   }
   function download() {
     const link = document.createElement("a");
-    const blob = new Blob([JSON.stringify({ items }, null, 2)], { type: "application/json" });
+    const blob = new Blob([serialize(project)], { type: "application/json" });
     link.href = URL.createObjectURL(blob);
-    link.download = "forma-layout.json";
+    link.download = "forma-plan.json";
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
     setPanel("");
   }
-  async function restore(backup: File) {
+  function chooseFile(action: "new" | "load") {
+    upload.current = action;
+    file.current?.click();
+  }
+  async function restore(backup: File, action: "new" | "load") {
     setPanel("");
     try {
       const next = parseLayout(await backup.text());
+      if (action === "new") {
+        if (!next.plan) throw Error("This file only contains furniture. Use Load Plan instead.");
+        next.items = [];
+      }
       select(undefined);
       commit(next);
-    } catch {
-      notice("Could not import this layout. Check the JSON and furniture positions.");
+    } catch (error) {
+      notice(error instanceof Error ? error.message : "Could not import this layout.", 12000);
     }
   }
-  function commit(next: Item[], record = true) {
+  function commit(next: Project, record = true) {
     if (record) {
       past.current = [...past.current.slice(-49), current.current];
       future.current = [];
     }
+    if (current.current.floors !== next.floors) setLevel(0);
     current.current = next;
-    setItems(next);
+    setProject(next);
     if (autosave.current) save(next);
   }
   function history(redo: boolean) {
@@ -105,11 +120,12 @@ function App() {
     commit(next, false);
   }
   function change(item: Item) {
-    if (!valid(item, current.current)) return notice();
-    commit(current.current.map((i) => (i.id === item.id ? item : i)));
+    const p = current.current;
+    if (!valid(item, p.items, p.floors[item.floor])) return notice();
+    commit({ ...p, items: p.items.map((i) => (i.id === item.id ? item : i)) });
   }
   useEffect(() => {
-    const v = viewport(canvas.current!, {
+    const v = viewport(canvas.current!, initial.project.floors[0], {
       select(id) {
         select(id);
         setPanel("");
@@ -121,6 +137,7 @@ function App() {
     view.current = v;
     if (initial.failed) notice("Could not load local data. Autosave paused.");
     function key(e: KeyboardEvent) {
+      if (guide.current?.open) return;
       if (e.key === "Escape") {
         select(undefined);
         setPanel("");
@@ -137,7 +154,10 @@ function App() {
       v.destroy();
     };
   }, []);
-  useEffect(() => view.current?.update(items, level, mode, selected), [items, level, mode, selected]);
+  useEffect(
+    () => view.current?.update(items, floors[level], level, mode, selected),
+    [items, floors, level, mode, selected],
+  );
   function toggle(name: string) {
     select(undefined);
     search("");
@@ -149,9 +169,10 @@ function App() {
     const piece = place(
       { id: crypto.randomUUID(), kind, w, d, h, floor: level, rotation: 0, x: target.x, y: target.z },
       items,
+      floors[level],
     );
     if (!piece) return notice("No space for this item on this floor");
-    commit([...items, piece]);
+    commit({ ...project, items: [...items, piece] });
     setPanel("");
     select(piece.id);
   }
@@ -166,19 +187,33 @@ function App() {
         </div>
         <i />
         <div className="files">
-          <button title="Layout files" aria-expanded={panel === "files"} onClick={() => toggle("files")}>
-            <span className="title">My house</span>
+          <button aria-label="My plan" aria-expanded={panel === "files"} onClick={() => toggle("files")}>
+            <span className="title">My plan</span>
             <ChevronDown />
           </button>
           {panel === "files" && (
             <div className="float menu">
+              <button onClick={() => chooseFile("new")}>
+                <FilePlus2 />
+                New Plan from your Layout
+              </button>
               <button onClick={download}>
                 <Download />
-                Export JSON
+                Save complete Plan
               </button>
-              <button onClick={() => file.current?.click()}>
+              <button onClick={() => chooseFile("load")}>
                 <Upload />
-                Import JSON
+                Load Plan
+              </button>
+              <button
+                onClick={() => {
+                  setPanel("");
+                  setCopyStatus("idle");
+                  guide.current?.showModal();
+                }}
+              >
+                <CircleHelp />
+                How to create your Layout
               </button>
             </div>
           )}
@@ -190,13 +225,13 @@ function App() {
             onChange={(e) => {
               const backup = e.target.files?.[0];
               e.target.value = "";
-              if (backup) void restore(backup);
+              if (backup) void restore(backup, upload.current);
             }}
           />
         </div>
         <div className="spacer" />
         {!saved ? (
-          <button title="Save current layout locally" onClick={() => save(items)}>
+          <button title="Save current layout locally" onClick={() => save(project)}>
             <Save /> Save
           </button>
         ) : (
@@ -217,27 +252,73 @@ function App() {
           Add furniture
         </button>
       </header>
+      <dialog
+        ref={guide}
+        aria-labelledby="guide-title"
+        onClick={(e) => {
+          if (e.target === e.currentTarget) guide.current?.close();
+        }}
+      >
+        <section>
+          <h2 id="guide-title">
+            How to create your Layout
+            <button title="Close" onClick={() => guide.current?.close()}>
+              <X />
+            </button>
+          </h2>
+          <ol>
+            <li>
+              Take clear photos of the floor plan from your landlord or architect. Make sure the measurements
+              are readable.
+            </li>
+            <li>
+              Upload the photos to an AI chat that accepts images. Copy the prompt below, paste it into the
+              chat and send it.
+              <button
+                className="primary"
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(prompt);
+                    setCopyStatus("copied");
+                  } catch {
+                    setCopyStatus("failed");
+                  }
+                }}
+              >
+                {copyStatus === "copied" ? <Check /> : <Copy />}
+                <span aria-live="polite">{copyStatus === "copied" ? "Prompt copied" : "Copy prompt"}</span>
+              </button>
+              {copyStatus === "failed" && (
+                <p role="alert">Allow clipboard access in your browser and try again.</p>
+              )}
+            </li>
+            <li>
+              Save the JSON file from the chat. In Forma, choose{" "}
+              <strong>My plan → New Plan from your Layout</strong>, upload the file and start planning!
+            </li>
+          </ol>
+        </section>
+      </dialog>
       <main>
-        <canvas ref={canvas} aria-label="Interactive 3D house plan" />
+        <canvas ref={canvas} aria-label="Interactive 3D floor plan" />
         <div className="options">
           <div>
             <button className="float" onClick={() => toggle("floor")}>
               <Layers3 />
-              {levels[level]}
+              {floors[level].name}
               <ChevronDown />
             </button>
             {panel === "floor" && (
               <div className="float menu">
                 {floors.map((f, n) => (
                   <button
-                    key={f.name}
+                    key={n}
                     onClick={() => {
                       setLevel(n);
                       setPanel("");
-                      view.current?.reset();
                     }}
                   >
-                    {levels[n]}
+                    {f.name}
                     {n === level && <Check />}
                   </button>
                 ))}
@@ -334,7 +415,7 @@ function App() {
               <button
                 title="Delete furniture"
                 onClick={() => {
-                  commit(items.filter((i) => i !== active));
+                  commit({ ...project, items: items.filter((i) => i !== active) });
                   select(undefined);
                 }}
               >

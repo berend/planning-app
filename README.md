@@ -7,10 +7,34 @@ the project root. Open the printed URL in a WebGL 2 browser.
 
 Furniture on both floors saves automatically in the current browser's
 `localStorage`. A new browser or origin starts with an example layout.
-Use **My house → Export JSON** to back up your layout before clearing site
-data or moving from localhost to GitHub Pages. **Import JSON** replaces both
-floors after checking the furniture and positions. Undo restores the previous
-layout. These files contain furniture, not architectural plans.
+Use **My plan → Save complete Plan** before clearing site data, switching devices
+or starting another plan. **Load Plan** restores a saved plan with its furniture.
+Undo restores the previous project until you reload the page.
+
+## Use your own floor plan
+
+1. Open **My plan → How to create your Layout** and click **Copy prompt**.
+2. Paste it into a vision-capable assistant and attach a straight-on photo
+   or scan of each floor. Include at least one known length per drawing,
+   ideally the outer width and depth. Crop out addresses and title blocks.
+3. Answer measurement questions and save the returned JSON as `floor-plan.json`.
+4. Choose **My plan → New Plan from your Layout** to start without furniture. Check window and door locations and
+   room dimensions against the drawing before relying on the result. If
+   Forma rejects a file, send the error and JSON back for correction.
+
+The app reads JSON locally. No image upload or AI account is needed in Forma.
+To try it without an assistant, save the complete example object at the end
+of the [prompt](src/floor-plan-prompt.txt) as a JSON file.
+
+The version 1 `plan` contains floors, non-overlapping rectangular slabs,
+horizontal and vertical walls, openings and optional stair footprints in
+integer millimetres. Opening offsets are relative to each wall's start.
+The [validator](src/customPlan.ts) converts them to metres for rendering and
+placement. Custom plans start empty; subsequent exports include the plan
+and furniture (`items`, in metres). Older items-only files use the built-in
+house. Diagonal or curved custom walls are not supported.
+
+## Built-in house and controls
 
 `src/plan.ts` describes the two floors from `Architec-8.sc` and the
 floor drawings. It uses metres, with the origin at the upper left. Walls and

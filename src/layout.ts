@@ -1,4 +1,4 @@
-import { floors, type Rect } from "./plan";
+import { floors, type Floor, type Rect } from "./plan";
 
 // Furniture positions are centres, unlike the top-left plan rectangles.
 export type Item = Rect & { id: string; kind: string; floor: number; rotation: number; h: number };
@@ -10,8 +10,7 @@ export function footprint(item: Item): Rect {
   return { x: item.x - width / 2, y: item.y - depth / 2, w: width, d: depth };
 }
 
-function obstacles(item: Item, items: Item[]) {
-  const floor = floors[item.floor];
+function obstacles(item: Item, items: Item[], floor: Floor) {
   return [
     ...floor.walls,
     ...floor.stairs,
@@ -19,7 +18,7 @@ function obstacles(item: Item, items: Item[]) {
   ];
 }
 
-function fits(r: Rect, slabs: Rect[], blocks: Rect[]) {
+export function fits(r: Rect, slabs: Rect[], blocks: Rect[]) {
   const right = r.x + r.w,
     bottom = r.y + r.d;
   if (
@@ -45,17 +44,17 @@ function fits(r: Rect, slabs: Rect[], blocks: Rect[]) {
   });
 }
 
-export function valid(item: Item, items: Item[]) {
+export function valid(item: Item, items: Item[], floor = floors[item.floor]) {
   return (
     [item.w, item.d, item.h].every((n) => Number.isFinite(n) && n >= 0.05) &&
     item.h <= 2.5 &&
-    fits(footprint(item), floors[item.floor].slabs, obstacles(item, items))
+    fits(footprint(item), floor.slabs, obstacles(item, items, floor))
   );
 }
 
-export function snap(item: Item, items: Item[]) {
+export function snap(item: Item, items: Item[], floor = floors[item.floor]) {
   const r = footprint(item),
-    blocks = obstacles(item, items);
+    blocks = obstacles(item, items, floor);
   const xs: number[] = [],
     ys: number[] = [];
   for (const b of blocks) {
@@ -68,14 +67,14 @@ export function snap(item: Item, items: Item[]) {
   ];
   for (const dx of near(xs))
     for (const dy of near(ys)) {
-      if (fits({ ...r, x: r.x + dx, y: r.y + dy }, floors[item.floor].slabs, blocks))
+      if (fits({ ...r, x: r.x + dx, y: r.y + dy }, floor.slabs, blocks))
         return { ...item, x: item.x + dx, y: item.y + dy };
     }
 }
 
-export function place(item: Item, items: Item[]) {
-  const { slabs } = floors[item.floor],
-    blocks = obstacles(item, items);
+export function place(item: Item, items: Item[], floor: Floor) {
+  const { slabs } = floor,
+    blocks = obstacles(item, items, floor);
   let best: Item | undefined,
     distance = Infinity;
   for (const s of slabs) {
@@ -90,5 +89,5 @@ export function place(item: Item, items: Item[]) {
         }
       }
   }
-  return best && snap(best, items);
+  return best && snap(best, items, floor);
 }
