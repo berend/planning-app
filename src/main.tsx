@@ -4,6 +4,7 @@ import {
   Check,
   ChevronDown,
   CircleHelp,
+  Info,
   Copy,
   FilePlus2,
   Download,
@@ -55,6 +56,7 @@ function App() {
   const file = useRef<HTMLInputElement>(null);
   const upload = useRef<"new" | "load">("load");
   const guide = useRef<HTMLDialogElement>(null);
+  const about = useRef<HTMLDialogElement>(null);
   const [copyStatus, setCopyStatus] = useState<"idle" | "copied" | "failed">("idle");
   const [message, setMessage] = useState("");
   const timer = useRef(0);
@@ -137,7 +139,7 @@ function App() {
     view.current = v;
     if (initial.failed) notice("Could not load local data. Autosave paused.");
     function key(e: KeyboardEvent) {
-      if (guide.current?.open) return;
+      if (guide.current?.open || about.current?.open) return;
       if (e.key === "Escape") {
         select(undefined);
         setPanel("");
@@ -214,6 +216,15 @@ function App() {
               >
                 <CircleHelp />
                 How to create your Layout
+              </button>
+              <button
+                onClick={() => {
+                  setPanel("");
+                  about.current?.showModal();
+                }}
+              >
+                <Info />
+                About this app
               </button>
             </div>
           )}
@@ -297,6 +308,39 @@ function App() {
               <strong>My plan → New Plan from your Layout</strong>, upload the file and start planning!
             </li>
           </ol>
+        </section>
+      </dialog>
+      <dialog
+        ref={about}
+        aria-labelledby="about-title"
+        onClick={(e) => {
+          if (e.target === e.currentTarget) about.current?.close();
+        }}
+      >
+        <section>
+          <h2 id="about-title">
+            About this app
+            <button title="Close" onClick={() => about.current?.close()}>
+              <X />
+            </button>
+          </h2>
+          <p>Forma is a small app for planning your floor layout. I built it in a morning with help from AI tools.</p>
+          <p>
+            It’s just a webpage. Your plans stay on your device in your browser’s local storage.
+            There’s no account or server-side storage. I don’t track you, and Forma never sends your
+            floor plans anywhere.
+          </p>
+          <p>
+            To move a plan to another device, use <strong>My plan → Save complete Plan</strong> to export
+            it, then use <strong>Load Plan</strong> on the other device to import it.
+          </p>
+          <p>
+            If you have feedback or find a bug, feel free to report an issue{" "}
+            <a href="https://github.com/berend/planning-app/issues" target="_blank" rel="noopener noreferrer">
+              here
+            </a>.
+          </p>
+          <p>Cheers,<br />Berend</p>
         </section>
       </dialog>
       <main>

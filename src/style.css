@@ -93,7 +93,7 @@ i {
 .files .menu button {
   justify-content: flex-start;
 }
-.files .menu button:last-child {
+.files .menu button:nth-last-child(2) {
   border-top: 1px solid var(--border);
   border-radius: 0 0 8px 8px;
   margin-top: 4px;
@@ -115,6 +115,14 @@ dialog section {
 }
 dialog h2 {
   font-size: 19px;
+}
+dialog p {
+  line-height: 1.55;
+  margin: 14px 0 0;
+}
+dialog a {
+  color: var(--green);
+  font-weight: 600;
 }
 dialog ol {
   list-style: none;
